@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>GBZ Admin — Owner Console</title>
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#0d1117" />
+    <link rel="icon" href="assets/default-icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="admin.html" aria-label="GBZ Admin">
+          <img class="brand-logo" src="assets/default-icon.svg" alt="" width="38" height="38" />
+          <span class="brand-text">
+            <strong>GBZ Admin</strong>
+            <span>Owner Console — Ghassan Bin Zia only</span>
+          </span>
+        </a>
+        <div class="top-actions">
+          <span id="conn" class="pill pill-warn" title="Realtime connection status"><span class="dot"></span>Connecting…</span>
+          <a class="link-btn small hide-xs" href="index.html">View store</a>
+          <span id="userbox" class="row gap"></span>
+        </div>
+      </div>
+    </header>
+
+    <div id="gate" class="admin-gate"></div>
+
+    <div id="console" class="hidden">
+      <nav id="tabs" class="tabs" role="tablist" aria-label="Admin sections"></nav>
+      <main id="panels" class="admin-main"></main>
+    </div>
+
+    <noscript><div class="admin-gate"><div class="empty">GBZ Admin needs JavaScript enabled.</div></div></noscript>
+    <script type="module" src="./admin.js"></script>
+  </body>
+</html>

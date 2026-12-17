@@ -1,0 +1,223 @@
+rules_version = '2';
+
+// GBZ Store — Firestore Security Rules
+// Owner: gbzkhan8@gmail.com (email must be verified).
+// Public visitors can: read published listings, stats/store, settings/site, non-hidden comments;
+// create validated visits / downloadLogs / reports / comments; bump counters by exactly +1.
+// Public visitors can NOT read: drafts, visits, visitors, downloadLogs, reports, settings/admin.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- helpers ----------
+    function isOwner() {
+      return request.auth != null
+        && request.auth.token.email == 'gbzkhan8@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function str(d, f, minLen, maxLen) {
+      return f in d && d[f] is string && d[f].size() >= minLen && d[f].size() <= maxLen;
+    }
+
+    function optStr(d, f, maxLen) {
+      return !(f in d) || d[f] == null || (d[f] is string && d[f].size() <= maxLen);
+    }
+
+    // If a uid is claimed it must be the caller's real uid.
+    function uidOk(d, f) {
+      return !(f in d) || d[f] == null || (request.auth != null && d[f] == request.auth.uid);
+    }
+
+    function statBump(k) {
+      return !(k in request.resource.data.diff(resource.data).affectedKeys())
+        || request.resource.data[k] == resource.data.get(k, 0) + 1;
+    }
+
+    // ---------- listings ----------
+    function isDownloadBump() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['downloads'])
+        && request.resource.data.downloads == resource.data.get('downloads', 0) + 1;
+    }
+
+    function isCommentBump() {
+      let b = resource.data;
+      let a = request.resource.data;
+      return a.diff(b).affectedKeys().hasOnly(['ratingSum', 'ratingCount', 'commentCount'])
+        && a.get('commentCount', 0) == b.get('commentCount', 0) + 1
+        && (
+          (a.get('ratingCount', 0) == b.get('ratingCount', 0) && a.get('ratingSum', 0) == b.get('ratingSum', 0))
+          || (
+            a.get('ratingCount', 0) == b.get('ratingCount', 0) + 1
+            && a.get('ratingSum', 0) - b.get('ratingSum', 0) >= 1
+            && a.get('ratingSum', 0) - b.get('ratingSum', 0) <= 5
+          )
+        );
+    }
+
+    match /listings/{listingId} {
+      // Rule must be provable from the public query: where('isPublished','==',true)
+      allow read: if isOwner() || resource.data.isPublished == true;
+      allow create, delete: if isOwner();
+      allow update: if isOwner()
+        || (resource.data.isPublished == true && (isDownloadBump() || isCommentBump()));
+
+      // ---------- comments ----------
+      function validComment() {
+        let d = request.resource.data;
+        return d.keys().hasOnly([
+            'listingId', 'listingTitle', 'authorName', 'authorPhoto', 'authorUid',
+            'isVerifiedUser', 'rating', 'text', 'isPinned', 'isHidden',
+            'developerReply', 'repliedAt', 'createdAt', 'visitorId'
+          ])
+          && d.listingId == listingId
+          && str(d, 'authorName', 1, 40)
+          && str(d, 'text', 0, 1000)
+          && optStr(d, 'listingTitle', 160)
+          && optStr(d, 'authorPhoto', 600)
+          && optStr(d, 'visitorId', 64)
+          && (d.get('rating', null) == null || (d.rating is int && d.rating >= 1 && d.rating <= 5))
+          && (d.text.size() > 0 || d.get('rating', null) != null)
+          && d.isPinned == false
+          && d.isHidden == false
+          && d.get('developerReply', null) == null
+          && d.createdAt == request.time
+          && (
+            (d.get('authorUid', null) == null && d.isVerifiedUser == false)
+            || (request.auth != null && d.get('authorUid', null) == request.auth.uid && d.isVerifiedUser == true)
+          )
+          && get(/databases/$(database)/documents/listings/$(listingId)).data.isPublished == true;
+      }
+
+      match /comments/{commentId} {
+        allow read: if isOwner() || resource.data.isHidden == false;
+        allow create: if validComment();
+        allow update, delete: if isOwner();
+      }
+    }
+
+    // Collection-group reads of "comments" (admin Community Moderation panel)
+    match /{path=**}/comments/{commentId} {
+      allow read: if isOwner();
+    }
+
+    // ---------- public aggregates ----------
+    match /stats/{docId} {
+      allow read: if true;
+      allow delete: if isOwner();
+      allow create: if isOwner()
+        || (docId == 'store'
+            && request.resource.data.keys().hasOnly(['totalVisits', 'uniqueVisitors', 'totalDownloads'])
+            && request.resource.data.get('totalVisits', 0) <= 1
+            && request.resource.data.get('uniqueVisitors', 0) <= 1
+            && request.resource.data.get('totalDownloads', 0) <= 1);
+      allow update: if isOwner()
+        || (docId == 'store'
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['totalVisits', 'uniqueVisitors', 'totalDownloads'])
+            && statBump('totalVisits') && statBump('uniqueVisitors') && statBump('totalDownloads'));
+    }
+
+    // ---------- settings ----------
+    match /settings/site {
+      allow read: if true;
+      allow write: if isOwner();
+    }
+    match /settings/admin {
+      allow read, write: if isOwner();
+    }
+
+    // ---------- visits (admin read only) ----------
+    match /visits/{visitId} {
+      allow read, update, delete: if isOwner();
+      allow create: if request.resource.data.keys().hasOnly([
+            'type', 'timestamp', 'visitorId', 'sessionId', 'isReturning', 'uid', 'displayName',
+            'email', 'photoURL', 'deviceType', 'os', 'browser', 'screenSize', 'page',
+            'listingId', 'listingTitle', 'referrer', 'country', 'city'
+          ])
+        && request.resource.data.timestamp == request.time
+        && str(request.resource.data, 'visitorId', 8, 64)
+        && str(request.resource.data, 'sessionId', 8, 64)
+        && request.resource.data.isReturning is bool
+        && str(request.resource.data, 'deviceType', 1, 20)
+        && uidOk(request.resource.data, 'uid')
+        && optStr(request.resource.data, 'displayName', 100)
+        && optStr(request.resource.data, 'email', 200)
+        && optStr(request.resource.data, 'photoURL', 600)
+        && optStr(request.resource.data, 'os', 60)
+        && optStr(request.resource.data, 'browser', 60)
+        && optStr(request.resource.data, 'screenSize', 20)
+        && optStr(request.resource.data, 'page', 200)
+        && optStr(request.resource.data, 'listingId', 128)
+        && optStr(request.resource.data, 'listingTitle', 160)
+        && optStr(request.resource.data, 'referrer', 200)
+        && optStr(request.resource.data, 'country', 80)
+        && optStr(request.resource.data, 'city', 80);
+    }
+
+    match /visitors/{visitorId} {
+      allow read, delete: if isOwner();
+      allow create: if request.resource.data.keys().hasOnly([
+            'visitorId', 'firstSeen', 'lastSeen', 'visits', 'deviceType', 'os', 'browser',
+            'country', 'uid', 'displayName'
+          ])
+        && request.resource.data.visitorId == visitorId
+        && request.resource.data.firstSeen == request.time
+        && request.resource.data.lastSeen == request.time
+        && request.resource.data.visits == 1
+        && uidOk(request.resource.data, 'uid');
+      allow update: if isOwner()
+        || (request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['lastSeen', 'visits', 'deviceType', 'os', 'browser', 'country', 'uid', 'displayName'])
+            && request.resource.data.lastSeen == request.time
+            && request.resource.data.visits == resource.data.visits + 1
+            && uidOk(request.resource.data, 'uid'));
+    }
+
+    // ---------- download logs (admin read only) ----------
+    match /downloadLogs/{logId} {
+      allow read, update, delete: if isOwner();
+      allow create: if request.resource.data.keys().hasOnly([
+            'listingId', 'listingTitle', 'version', 'fileFormat', 'fileSize', 'timestamp',
+            'visitorId', 'sessionId', 'downloaderName', 'downloaderEmail', 'downloaderUid',
+            'isGuestName', 'deviceType', 'os', 'browser', 'referrer', 'country', 'city', 'sourceUrl'
+          ])
+        && request.resource.data.timestamp == request.time
+        && str(request.resource.data, 'listingId', 1, 128)
+        && str(request.resource.data, 'downloaderName', 1, 100)
+        && str(request.resource.data, 'visitorId', 8, 64)
+        && str(request.resource.data, 'sessionId', 8, 64)
+        && optStr(request.resource.data, 'listingTitle', 160)
+        && optStr(request.resource.data, 'version', 40)
+        && optStr(request.resource.data, 'fileFormat', 16)
+        && optStr(request.resource.data, 'downloaderEmail', 200)
+        && optStr(request.resource.data, 'deviceType', 20)
+        && optStr(request.resource.data, 'os', 60)
+        && optStr(request.resource.data, 'browser', 60)
+        && optStr(request.resource.data, 'referrer', 200)
+        && optStr(request.resource.data, 'country', 80)
+        && optStr(request.resource.data, 'city', 80)
+        && optStr(request.resource.data, 'sourceUrl', 300)
+        && uidOk(request.resource.data, 'downloaderUid')
+        && (!('fileSize' in request.resource.data) || request.resource.data.fileSize == null
+            || request.resource.data.fileSize is number);
+    }
+
+    // ---------- reports (admin read only) ----------
+    match /reports/{reportId} {
+      allow read, update, delete: if isOwner();
+      allow create: if request.resource.data.keys().hasOnly([
+            'listingId', 'listingTitle', 'reason', 'message', 'reporterName', 'reporterUid',
+            'visitorId', 'status', 'createdAt'
+          ])
+        && request.resource.data.status == 'open'
+        && request.resource.data.createdAt == request.time
+        && str(request.resource.data, 'listingId', 1, 128)
+        && str(request.resource.data, 'message', 5, 1000)
+        && str(request.resource.data, 'reporterName', 1, 100)
+        && optStr(request.resource.data, 'listingTitle', 160)
+        && optStr(request.resource.data, 'reason', 60)
+        && optStr(request.resource.data, 'visitorId', 64)
+        && uidOk(request.resource.data, 'reporterUid');
+    }
+  }
+}

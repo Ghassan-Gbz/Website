@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>GBZ Store — Official Apps, Software and Files by Ghassan Bin Zia</title>
+    <meta name="description" content="GBZ Store: official apps, games, PC software and files by Ghassan Bin Zia. Verified releases with SHA-256 checksums." />
+    <meta name="theme-color" content="#0d1117" />
+    <meta property="og:title" content="GBZ Store — Official Apps, Software and Files" />
+    <meta property="og:description" content="Official apps, software and files by Ghassan Bin Zia." />
+    <meta property="og:type" content="website" />
+    <link rel="icon" href="assets/default-icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand" href="./" aria-label="GBZ Store home">
+          <img class="brand-logo" src="assets/default-icon.svg" alt="" width="38" height="38" />
+          <span class="brand-text">
+            <strong id="brand-name">GBZ Store</strong>
+            <span>Official Store • Developed by Ghassan Bin Zia</span>
+          </span>
+        </a>
+        <div class="top-actions">
+          <span id="conn" class="pill pill-warn" title="Realtime connection status"><span class="dot"></span>Connecting…</span>
+          <span id="auth-slot"></span>
+          <a class="link-btn hide-xs small" href="admin.html" title="Owner console">Admin</a>
+        </div>
+        <label class="search" for="search">
+          <svg class="icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+          <input id="search" type="search" placeholder="Search apps, games, software…" autocomplete="off" />
+          <kbd>/</kbd>
+        </label>
+      </div>
+    </header>
+
+    <main class="container" id="main">
+      <div id="setup-slot"></div>
+      <section id="hero" class="hero" aria-label="GBZ Store banner"></section>
+      <section id="kpis" class="kpis" aria-label="Live store statistics"></section>
+
+      <div style="margin-top: 16px">
+        <div id="chips" class="chips" role="group" aria-label="Categories" style="padding-left: 0; padding-right: 0"></div>
+      </div>
+
+      <div id="featured"></div>
+
+      <div class="section-title">
+        <h2 id="list-title">All releases</h2>
+        <label class="row gap small muted" for="sort">
+          Sort
+          <select id="sort" class="sort">
+            <option value="downloads">Most Downloaded</option>
+            <option value="updated">Latest Updated</option>
+            <option value="rating">Highest Rated</option>
+            <option value="az">A–Z</option>
+          </select>
+        </label>
+      </div>
+      <section id="grid" class="grid" aria-live="polite">
+        <div class="skeleton"></div>
+        <div class="skeleton"></div>
+        <div class="skeleton"></div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="container">
+        <strong style="color: var(--text)">GBZ Store</strong> — official releases by Ghassan Bin Zia.
+        <div class="links">
+          <button class="link-btn" id="privacy-link" type="button">Privacy Policy</button>
+          <button class="link-btn" id="dmca-link" type="button">DMCA</button>
+          <a href="admin.html">Admin console</a>
+        </div>
+        <div id="live-line"></div>
+        <div>© <span id="year"></span> Ghassan Bin Zia. All rights reserved.</div>
+      </div>
+    </footer>
+
+    <noscript><div class="container"><div class="empty">GBZ Store needs JavaScript enabled.</div></div></noscript>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
